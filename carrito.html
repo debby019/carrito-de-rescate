@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Interfaz - Vehículo de Rescate</title>
+  <style>
+    :root{
+      --bg:#0f1724;--panel:#0b1220;--muted:#9aa6b2;--accent:#06b6d4;
+      --danger:#ef4444;--success:#16a34a;--glass:rgba(255,255,255,0.04);
+      --card-radius:14px;--gap:16px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+      color:#e6eef6;background:linear-gradient(180deg,var(--bg),#071022);
+    }
+
+    .app{max-width:1200px;margin:12px auto;padding:18px;
+      display:grid;grid-template-columns:1fr 360px;gap:var(--gap);align-items:start}
+    @media(max-width:980px){.app{grid-template-columns:1fr}}
+
+    .card{
+      background:var(--panel);border-radius:var(--card-radius);
+      padding:12px;border:1px solid rgba(255,255,255,0.03);
+      box-shadow:0 6px 20px rgba(2,6,23,0.6);
+    }
+
+    .controls{display:flex;gap:8px;align-items:center; margin-bottom: 12px; justify-content:center; flex-wrap:wrap;}
+    .btn{
+      background:var(--glass);border:1px solid rgba(255,255,255,0.04);
+      padding:8px 12px;border-radius:10px;color:var(--muted);
+      cursor:pointer;font-weight:600
+    }
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#3b82f6);color:#061224}
+    .btn.danger{background:linear-gradient(90deg,var(--danger),#f97316);color:#061224}
+
+    .meter{
+      height:46px;border-radius:8px;padding:10px;
+      background:rgba(255,255,255,0.015);display:flex;align-items:center;justify-content:space-between
+    }
+
+    .badge{
+      padding:6px 10px;border-radius:999px;font-weight:700;text-align:center
+    }
+    .badge.ok{background:linear-gradient(90deg,var(--success),#4ade80);color:#051312}
+    .badge.warn{background:linear-gradient(90deg,#f59e0b,#fb923c);color:#2a1000}
+    .badge.danger{background:linear-gradient(90deg,var(--danger),#f97316);color:#2a0f0f}
+
+    .control-btn {
+      font-size: 18px;
+      width: 55px;
+      height: 55px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease;
+    }
+    .control-btn:active {
+      transform: scale(0.92);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- Controles del carro -->
+    <section class="card">
+      <div class="controls">
+        <div style="display:flex; justify-content:center; width:100%; margin-bottom:8px;">
+          <button class="btn primary control-btn" id="btn-forward">↑</button>
+        </div>
+        <div style="display:flex; justify-content:center; gap:12px; width:100%; margin-bottom:8px;">
+          <button class="btn control-btn" id="btn-left">←</button>
+          <button class="btn danger control-btn" id="btn-stop">■</button>
+          <button class="btn control-btn" id="btn-right">→</button>
+        </div>
+        <div style="display:flex; justify-content:center; width:100%;">
+          <button class="btn primary control-btn" id="btn-back">↓</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sensores de gas, temperatura y humedad -->
+    <aside class="card">
+      <h3>Sensor gas inflamable / calidad de aire </h3>
+      <div class="meter">
+        <div>Calidad del Aire</div>
+        <div id="co">-- ppm</div>
+      </div>
+      <div class="meter" style="margin-top:10px">
+        <div>Gases Inflables</div>
+        <div id="hum">-- %</div>
+      </div>
+      <div class="meter" style="margin-top:10px; text-align:center;">
+        <div id="gas-badge" class="badge ok">OK</div>
+      </div>
+
+      <h3 style="margin-top:20px">Temperatura / Humedad</h3>
+      <div class="meter">
+        <div>Grados</div>
+        <div id="temp">-- °C</div>
+      </div>
+      <div class="meter" style="margin-top:10px">
+        <div>Humedad</div>
+        <div id="hum2">-- %</div>
+      </div>
+    </aside>
+  </main>
+
+<script>
+function sendCmd(cmd) {
+  fetch("http://192.168.4.1:5000/cmd", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ cmd: cmd })
+  });
+}
+
+function setupButton(id, command) {
+  const btn = document.getElementById(id);
+  btn.addEventListener("mousedown", () => sendCmd(command));
+  btn.addEventListener("mouseup", () => sendCmd("S"));
+  btn.addEventListener("mouseleave", () => sendCmd("S")); 
+}
+
+function updateSensors() {
+  fetch("http://192.168.4.1:5000/sensores")
+    .then(res => res.json())
+    .then(data => {
+      document.getElementById("co").textContent = data.mq2 + " ppm";
+      document.getElementById("hum").textContent = data.mq135 + " ppm";
+      document.getElementById("temp").textContent = data.temp + " °C";
+      document.getElementById("hum2").textContent = data.hum + " %";
+
+      const badge = document.getElementById("gas-badge");
+      if (data.mq2 > 400 || data.mq135 > 400) {
+        badge.textContent = "Peligro";
+        badge.className = "badge danger";
+      } else {
+        badge.textContent = "OK";
+        badge.className = "badge ok";
+      }
+    });
+}
+
+setInterval(updateSensors, 500);
+
+setupButton("btn-forward", "F");
+setupButton("btn-back", "B");
+setupButton("btn-left", "L");
+setupButton("btn-right", "R");
+setupButton("btn-stop", "S");
+</script>
+</body>
+</html>
